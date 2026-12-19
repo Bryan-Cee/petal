@@ -1,5 +1,10 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:petal/export.dart';
 import 'package:petal/journal.dart';
 import 'package:petal/main.dart';
 import 'package:petal/storage.dart';
@@ -35,6 +40,16 @@ void main() {
     await tester.pumpWidget(PetalApp(store: store));
     await tester.pumpAndSettle();
     return store;
+  }
+
+  void mockExport(Future<dynamic> Function(MethodCall) handler) {
+    const channel = MethodChannel('petal/storage');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, handler);
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
   }
 
   testWidgets('start and end a period, then remove it from history', (
@@ -93,4 +108,130 @@ void main() {
     expect(store.value.latest!.start, today());
     expect(find.text('End period'), findsOneWidget);
   });
+
+  for (final format in ExportFormat.values) {
+    testWidgets('History exports the latest saved data as ${format.label}', (
+      tester,
+    ) async {
+      final store = await launch(tester);
+      await tap(tester, 'Log symptoms and mood');
+      await tap(tester, 'Cramps');
+      await tap(tester, 'Happy');
+      await tap(tester, 'Save check-in');
+      final before = jsonEncode(store.value);
+      var calls = 0;
+      mockExport((call) async {
+        calls++;
+        expect(call.method, 'exportJournal');
+        expect(call.arguments['mimeType'], format.mimeType);
+        expect(
+          call.arguments['bytes'],
+          utf8.encode(journalExport(store.value, format)),
+        );
+        return true;
+      });
+      await tap(tester, 'History');
+      await tester.tap(find.byTooltip('Export data'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Exports are not encrypted'), findsOneWidget);
+      await tap(tester, format.label);
+      await tap(tester, 'Choose where to save');
+      expect(find.text('Export saved.'), findsOneWidget);
+      expect(find.byType(ExportEditor), findsNothing);
+      expect(calls, 1);
+      expect(jsonEncode(store.value), before);
+    });
+  }
+
+  testWidgets('a cancelled export remains open and can be retried', (
+    tester,
+  ) async {
+    final store = await launch(tester);
+    var calls = 0;
+    mockExport((_) async => ++calls > 1);
+    await tap(tester, 'History');
+    await tester.tap(find.byTooltip('Export data'));
+    await tester.pumpAndSettle();
+    await tap(tester, 'JSON');
+    await tap(tester, 'Choose where to save');
+    expect(find.byType(ExportEditor), findsOneWidget);
+    expect(find.text('Export saved.'), findsNothing);
+    expect(find.textContaining('Could not export'), findsNothing);
+    await tap(tester, 'Choose where to save');
+    expect(find.text('Export saved.'), findsOneWidget);
+    expect(calls, 2);
+    expect(store.value.toJson(), const Journal.empty().toJson());
+  });
+
+  testWidgets(
+    'a failed export shows a recoverable error without changing data',
+    (tester) async {
+      final store = await launch(tester);
+      var fail = true;
+      mockExport((_) async {
+        if (fail) throw PlatformException(code: 'export');
+        return true;
+      });
+      await tap(tester, 'History');
+      await tester.tap(find.byTooltip('Export data'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Choose where to save');
+      expect(
+        find.textContaining('Could not export. Your journal is unchanged.'),
+        findsOneWidget,
+      );
+      expect(find.byType(ExportEditor), findsOneWidget);
+      expect(store.value.toJson(), const Journal.empty().toJson());
+      fail = false;
+      await tap(tester, 'Choose where to save');
+      expect(find.text('Export saved.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'an export blocks dismissal and duplicate requests until the picker returns',
+    (tester) async {
+      await launch(tester);
+      final pending = Completer<bool>();
+      var calls = 0;
+      mockExport((_) {
+        calls++;
+        return pending.future;
+      });
+      await tap(tester, 'History');
+      await tester.tap(find.byTooltip('Export data'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Choose where to save');
+      expect(find.text('Exporting...'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Exporting...'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<IconButton>(
+              find.ancestor(
+                of: find.byTooltip('Close'),
+                matching: find.byType(IconButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(ExportEditor), findsOneWidget);
+      expect(calls, 1);
+      pending.complete(false);
+      await tester.pumpAndSettle();
+      expect(find.text('Choose where to save'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ExportEditor), findsNothing);
+    },
+  );
 }

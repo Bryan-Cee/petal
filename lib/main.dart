@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'calendar.dart';
 import 'design.dart';
 import 'editors.dart';
+import 'export.dart';
 import 'history.dart';
 import 'journal.dart';
 import 'storage.dart';
@@ -157,6 +158,15 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
                           TextButton(
                             onPressed: () => openDate(now),
                             child: const Text('Today'),
+                          ),
+                        if (tab == 2)
+                          IconButton(
+                            tooltip: 'Export data',
+                            icon: const Icon(Icons.file_download_outlined),
+                            onPressed: () => showEditor(
+                              context,
+                              ExportEditor(journal: journal),
+                            ),
                           ),
                         IconButton(
                           tooltip: 'Cycle settings',

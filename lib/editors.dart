@@ -425,7 +425,7 @@ class _SettingsEditorState extends State<SettingsEditor> {
     },
     remove: (
       label: 'Delete all data',
-      detail: 'This permanently removes every period and check-in and resets your settings. There is no backup.',
+      detail: 'This permanently removes every period and check-in and resets your settings. Exported files must be deleted separately.',
       result: const Journal.empty(),
     ),
     child: Column(

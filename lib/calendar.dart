@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'design.dart';
 import 'editors.dart';
+import 'fertility.dart';
 import 'journal.dart';
 
 class DayButton extends StatelessWidget {
@@ -29,6 +30,9 @@ class DayButton extends StatelessWidget {
     final period = journal.periodOn(date, now) != null;
     final checkIn = journal.symptoms.containsKey(date);
     final estimate = date == journal.nextStart(now);
+    final fertility = estimateFertility(journal, now);
+    final fertile = fertility?.contains(date) ?? false;
+    final ovulation = date == fertility?.ovulation;
     final chosen = date == selected;
     final label = [
       fullDate.format(date),
@@ -36,6 +40,8 @@ class DayButton extends StatelessWidget {
       if (period) 'Period',
       if (checkIn) 'Check-in',
       if (estimate) 'Estimated start',
+      if (fertile) 'Estimated fertile day',
+      if (ovulation) 'Estimated ovulation',
     ].join(', ');
     return Semantics(
       button: true,
@@ -61,8 +67,12 @@ class DayButton extends StatelessWidget {
                     ? plum
                     : period
                     ? blush
+                    : fertile
+                    ? mint
                     : null,
-                border: estimate ? Border.all(color: berry, width: 2) : null,
+                border: estimate || ovulation
+                    ? Border.all(color: estimate ? berry : teal, width: 2)
+                    : null,
               ),
               child: Text(
                 '${date.day}',
@@ -143,6 +153,9 @@ class CalendarPage extends StatelessWidget {
     final offset = first.weekday - 1;
     final period = journal.periodOn(selected, now);
     final estimated = journal.nextStart(now) == selected;
+    final fertility = estimateFertility(journal, now);
+    final fertile = fertility?.contains(selected) ?? false;
+    final ovulation = selected == fertility?.ovulation;
     final future = selected.isAfter(now);
     return ListView(
       key: const PageStorageKey('calendar'),
@@ -235,7 +248,27 @@ class CalendarPage extends StatelessWidget {
                 Text(' Estimate', style: small),
               ],
             ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.circle, color: teal, size: 14),
+                Text(' Fertile estimate', style: small),
+              ],
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.circle_outlined, color: teal, size: 14),
+                Text(' Ovulation estimate', style: small),
+              ],
+            ),
           ],
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Calendar estimates cannot confirm ovulation or rule out pregnancy on other days. Do not use them for contraception.',
+          style: small,
+          textAlign: TextAlign.center,
         ),
         const Divider(height: 34),
         Text(fullDate.format(selected), style: heading),
@@ -245,6 +278,16 @@ class CalendarPage extends StatelessWidget {
             padding: EdgeInsets.only(bottom: 12),
             child: Text(
               'Estimated period start. The actual date can vary.',
+              style: small,
+            ),
+          ),
+        if (fertile)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              ovulation
+                  ? 'Estimated ovulation day. Actual timing can vary; ovulation is not confirmed.'
+                  : 'Estimated fertile day. Pregnancy may be more likely around this time, but is also possible outside these days.',
               style: small,
             ),
           ),

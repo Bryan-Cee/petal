@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'calendar.dart';
 import 'design.dart';
 import 'editors.dart';
+import 'fertility_view.dart';
 import 'journal.dart';
 
 class TodayPage extends StatelessWidget {
@@ -127,6 +128,8 @@ class TodayPage extends StatelessWidget {
         const Text('Daily check-in', style: heading),
         const SizedBox(height: 12),
         CheckInCard(journal: journal, date: now, now: now, save: save),
+        const SizedBox(height: 16),
+        FertilityCard(journal: journal, now: now),
         const SizedBox(height: 16),
         if (last != null) ...[
           Panel(

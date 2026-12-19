@@ -25,8 +25,8 @@ class _TestStore implements JournalStore {
 
 void main() {
   Future<void> tap(WidgetTester tester, String label) async {
-    final target = find.text(label).last;
-    await tester.ensureVisible(target);
+    final target = find.text(label, skipOffstage: false).last;
+    await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
     await tester.pumpAndSettle();
     await tester.tap(target);
     await tester.pumpAndSettle();

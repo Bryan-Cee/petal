@@ -10,6 +10,8 @@
 - See research-based ovulation and fertile-day estimates, with optional discreet reminders.
 - Keep your journal encrypted on your device, with no account or cloud sync.
 
+Read the [Petal Privacy Policy](PRIVACY.md) for details about storage, reminders, exports, and deletion.
+
 ## Export
 
 In **History**, tap **Export data**, choose CSV or JSON, then choose where to save the file. CSV has a `record_type` column for periods, check-ins, and your cycle setting, with separate true/false columns for each symptom and mood. JSON preserves the versioned journal format. Both include all saved data and use `YYYY-MM-DD` dates; an ongoing period has no end date.

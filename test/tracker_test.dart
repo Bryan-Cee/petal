@@ -6,8 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:petal/export.dart';
 import 'package:petal/journal.dart';
+import 'package:petal/fertility.dart';
 import 'package:petal/main.dart';
 import 'package:petal/storage.dart';
+import 'package:petal/reminders.dart';
 
 class _TestStore implements JournalStore {
   Journal value = const Journal.empty();
@@ -23,6 +25,29 @@ class _TestStore implements JournalStore {
   }
 }
 
+class _TestReminders implements JournalReminders {
+  bool allowed = true;
+  bool fail = false;
+  int requests = 0;
+  final schedules = <List<DateTime>>[];
+
+  @override
+  Future<bool> requestPermission() async {
+    requests++;
+    return allowed;
+  }
+
+  @override
+  Future<bool> synchronize(Journal journal, DateTime now) async {
+    if (fail) throw StateError('Unavailable');
+    schedules.add(fertilityReminderDates(journal, now));
+    return allowed || !journal.fertilityReminders;
+  }
+
+  @override
+  Future<void> openSettings() async {}
+}
+
 void main() {
   Future<void> tap(WidgetTester tester, String label) async {
     final target = find.text(label, skipOffstage: false).last;
@@ -32,14 +57,33 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<_TestStore> launch(WidgetTester tester) async {
+  Future<_TestStore> launch(
+    WidgetTester tester, {
+    Journal? journal,
+    _TestReminders? reminders,
+  }) async {
     tester.view.physicalSize = const Size(375, 812);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final store = _TestStore();
-    await tester.pumpWidget(PetalApp(store: store));
+    store.value = journal ?? const Journal.empty();
+    await tester.pumpWidget(
+      PetalApp(store: store, reminders: reminders ?? _TestReminders()),
+    );
     await tester.pumpAndSettle();
     return store;
+  }
+
+  Journal history() {
+    var journal = const Journal.empty();
+    for (var i = 0; i < 4; i++) {
+      final start = today().subtract(Duration(days: 6 + i * 28));
+      journal = journal.withPeriod(
+        Period(start, start.add(const Duration(days: 4))),
+        today(),
+      );
+    }
+    return journal;
   }
 
   void mockExport(Future<dynamic> Function(MethodCall) handler) {
@@ -232,6 +276,77 @@ void main() {
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(find.byType(ExportEditor), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'reminders require opt-in and are cancelled when all data is deleted',
+    (tester) async {
+      final reminders = _TestReminders();
+      final store = await launch(
+        tester,
+        journal: history(),
+        reminders: reminders,
+      );
+      expect(reminders.requests, 0);
+      expect(reminders.schedules.single, isEmpty);
+      await tester.tap(find.byTooltip('Cycle settings'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Notify me about estimates');
+      expect(reminders.requests, 1);
+      expect(store.value.fertilityReminders, isFalse);
+      await tap(tester, 'Save');
+      expect(store.value.fertilityReminders, isTrue);
+      expect(reminders.schedules.last, [
+        today().add(const Duration(days: 3)),
+        today().add(const Duration(days: 8)),
+      ]);
+      await tester.tap(find.byTooltip('Cycle settings'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Delete all data');
+      expect(
+        find.textContaining('Exported files must be deleted separately'),
+        findsOneWidget,
+      );
+      await tap(tester, 'Delete');
+      expect(store.value.toJson(), const Journal.empty().toJson());
+      expect(reminders.schedules.last, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'permission denial keeps reminders off without blocking settings',
+    (tester) async {
+      final reminders = _TestReminders()..allowed = false;
+      final store = await launch(tester, reminders: reminders);
+      await tester.tap(find.byTooltip('Cycle settings'));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Notify me about estimates');
+      expect(
+        find.textContaining('Notifications are unavailable'),
+        findsOneWidget,
+      );
+      expect(find.text('Open notification settings'), findsOneWidget);
+      await tap(tester, 'Save');
+      expect(store.value.fertilityReminders, isFalse);
+      expect(reminders.requests, 1);
+    },
+  );
+
+  testWidgets(
+    'a reminder failure does not misreport a successful journal save',
+    (tester) async {
+      final reminders = _TestReminders();
+      final store = await launch(tester, reminders: reminders);
+      reminders.fail = true;
+      await tap(tester, 'Log period');
+      await tap(tester, 'Save period');
+      expect(store.value.latest!.start, today());
+      expect(find.textContaining('Not saved'), findsNothing);
+      expect(
+        find.textContaining('Reminders could not be updated'),
+        findsOneWidget,
+      );
     },
   );
 }

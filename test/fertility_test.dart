@@ -74,6 +74,64 @@ void main() {
     expect(estimateFertility(history([28, 28, 28, 40]), now), isNull);
   });
 
+  test(
+    'reminders default off and only cover remaining days in the observed cycle',
+    () {
+      final journal = history([28, 28, 28]);
+      expect(fertilityReminderDates(journal, now), isEmpty);
+      final enabled = journal.withReminders(true);
+      expect(fertilityReminderDates(enabled, now), [
+        DateTime.utc(2024, 7, 10),
+        DateTime.utc(2024, 7, 15),
+      ]);
+      expect(fertilityReminderDates(enabled, DateTime.utc(2024, 7, 11)), [
+        DateTime.utc(2024, 7, 15),
+      ]);
+      expect(
+        fertilityReminderDates(enabled, DateTime.utc(2024, 7, 16)),
+        isEmpty,
+      );
+      expect(
+        fertilityReminderDates(enabled, DateTime.utc(2024, 7, 30)),
+        isEmpty,
+      );
+      expect(
+        fertilityReminderDates(enabled.withReminders(false), now),
+        isEmpty,
+      );
+      expect(
+        fertilityReminderDates(const Journal.empty().withReminders(true), now),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'reminder preference is backward compatible and survives journal edits',
+    () {
+      final old = history([28, 28, 28]).toJson()..remove('fertilityReminders');
+      expect(Journal.fromJson(old).fertilityReminders, isFalse);
+      final journal = history([28, 28, 28]).withReminders(true);
+      expect(Journal.fromJson(journal.toJson()).fertilityReminders, isTrue);
+      expect(journal.withLength(29).fertilityReminders, isTrue);
+      expect(
+        journal.withSymptoms(now, {Symptom.calm}, now).fertilityReminders,
+        isTrue,
+      );
+      expect(journal.without(journal.latest!).fertilityReminders, isTrue);
+      expect(
+        journal
+            .withPeriod(
+              Period(start, DateTime.utc(2024, 7, 6)),
+              now,
+              replacing: journal.latest,
+            )
+            .fertilityReminders,
+        isTrue,
+      );
+    },
+  );
+
   testWidgets('the card gives the next step and explains limits on demand', (
     tester,
   ) async {

@@ -8,6 +8,7 @@ import 'editors.dart';
 import 'export.dart';
 import 'history.dart';
 import 'journal.dart';
+import 'reminders.dart';
 import 'storage.dart';
 import 'today.dart';
 
@@ -16,21 +17,27 @@ void main() {
 }
 
 class PetalApp extends StatelessWidget {
-  const PetalApp({super.key, required this.store});
+  const PetalApp({
+    super.key,
+    required this.store,
+    this.reminders = const DeviceReminders(),
+  });
   final JournalStore store;
+  final JournalReminders reminders;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Petal',
     debugShowCheckedModeBanner: false,
     theme: petalTheme(),
-    home: _Home(store),
+    home: _Home(store, reminders),
   );
 }
 
 class _Home extends StatefulWidget {
-  const _Home(this.store);
+  const _Home(this.store, this.reminders);
   final JournalStore store;
+  final JournalReminders reminders;
 
   @override
   State<_Home> createState() => _HomeState();
@@ -44,13 +51,44 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
   Timer? midnight;
   int tab = 0;
   bool saving = false;
+  Future<void> reminderWork = Future.value();
 
   @override
   void initState() {
     super.initState();
-    loading = widget.store.load();
+    loading = load();
     WidgetsBinding.instance.addObserver(this);
     refreshDay();
+  }
+
+  Future<Journal> load() async {
+    final journal = await widget.store.load();
+    saved = journal;
+    await synchronizeReminders(journal);
+    return journal;
+  }
+
+  Future<void> synchronizeReminders(Journal journal) {
+    reminderWork = reminderWork.then((_) async {
+      try {
+        final updated = await widget.reminders.synchronize(journal, now);
+        if (updated || !journal.fertilityReminders) return;
+      } catch (_) {
+        // A reminder failure must not turn a successful journal save into a failure.
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Reminders could not be updated. Check notification settings and reopen Petal to retry.',
+              ),
+            ),
+          );
+        }
+      });
+    });
+    return reminderWork;
   }
 
   void refreshDay() {
@@ -61,6 +99,7 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
         if (selected == now) selected = current;
         now = current;
       });
+      if (saved != null) synchronizeReminders(saved!);
     }
     midnight?.cancel();
     final tomorrow = DateTime(time.year, time.month, time.day + 1);
@@ -69,7 +108,11 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) refreshDay();
+    if (state == AppLifecycleState.resumed) {
+      final previous = now;
+      refreshDay();
+      if (previous == now && saved != null) synchronizeReminders(saved!);
+    }
   }
 
   @override
@@ -85,6 +128,7 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
     try {
       await widget.store.save(journal);
       if (mounted) setState(() => saved = journal);
+      await synchronizeReminders(journal);
     } finally {
       saving = false;
     }
@@ -118,8 +162,7 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
                   ),
                   const SizedBox(height: 18),
                   FilledButton(
-                    onPressed: () =>
-                        setState(() => loading = widget.store.load()),
+                    onPressed: () => setState(() => loading = load()),
                     child: const Text('Try again'),
                   ),
                 ],
@@ -173,7 +216,11 @@ class _HomeState extends State<_Home> with WidgetsBindingObserver {
                           icon: const Icon(Icons.tune_rounded),
                           onPressed: () => showEditor(
                             context,
-                            SettingsEditor(journal: journal, save: save),
+                            SettingsEditor(
+                              journal: journal,
+                              save: save,
+                              reminders: widget.reminders,
+                            ),
                           ),
                         ),
                       ],

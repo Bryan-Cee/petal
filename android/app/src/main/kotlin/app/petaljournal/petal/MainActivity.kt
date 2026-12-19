@@ -1,8 +1,12 @@
 package app.petaljournal.petal
 
 import android.app.Activity
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.DocumentsContract
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -10,6 +14,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private data class Export(val contents: ByteArray, val result: MethodChannel.Result)
     private var pendingExport: Export? = null
+    private var pendingPermission: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -45,6 +50,56 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "petal/reminders")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "permission" -> {
+                            if (Build.VERSION.SDK_INT >= 33 &&
+                                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                                    PackageManager.PERMISSION_GRANTED
+                            ) {
+                                if (pendingPermission != null) {
+                                    result.error("reminders", "Permission request in progress", null)
+                                } else {
+                                    pendingPermission = result
+                                    requestPermissions(
+                                        arrayOf(Manifest.permission.POST_NOTIFICATIONS), 702
+                                    )
+                                }
+                            } else {
+                                result.success(LocalReminders.allowed(this))
+                            }
+                        }
+                        "schedule" -> {
+                            val days = call.argument<List<String>>("days")
+                                ?: throw IllegalArgumentException("Missing reminder dates")
+                            result.success(LocalReminders.schedule(this, days))
+                        }
+                        "openSettings" -> {
+                            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                            })
+                            result.success(null)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (_: Exception) {
+                    pendingPermission = null
+                    result.error("reminders", "Cannot update reminders", null)
+                }
+            }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 702) return
+        val result = pendingPermission
+        pendingPermission = null
+        result?.success(LocalReminders.allowed(this))
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

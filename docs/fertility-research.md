@@ -1,4 +1,4 @@
-# Fertility estimates
+# Fertility estimates and private reminders
 
 ## Clinical evidence
 
@@ -32,3 +32,23 @@ If a period is late, an in-app notice can conditionally suggest a pregnancy test
 - [NHS: Doing a pregnancy test](https://www.nhs.uk/pregnancy/trying-for-a-baby/doing-a-pregnancy-test/)
 
 No AI model or remote health-data processing is necessary for this transparent calculation.
+
+## Local notifications
+
+Reminders must default off. Request permission only after explicit opt-in; denial must leave in-app estimates usable. Use generic notification text without fertility dates or pregnancy details in the payload. The app identity may still be visible.
+
+- [Apple: Requesting notification authorization](https://developer.apple.com/documentation/usernotifications/unusernotificationcenter/requestauthorization(options:completionhandler:))
+- [Android: Notification permission](https://developer.android.com/develop/ui/compose/notifications/notification-permission)
+- [Apple: Notification design guidance](https://developer.apple.com/design/human-interface-guidelines/notifications)
+
+Android inexact alarms do not require exact-alarm permission and can be delayed by power restrictions. Restore future alarms after reboot and reconcile them after time or time-zone changes. iOS supports local calendar triggers; reconcile pending requests whenever settings or history change and when the app resumes. Reboot and terminated-app time-zone behavior still require real-device verification.
+
+- [Android: Schedule alarms](https://developer.android.com/develop/background-work/services/alarms)
+- [Android: Broadcast exceptions](https://developer.android.com/develop/background-work/background-tasks/broadcasts/broadcast-exceptions)
+- [Apple: Scheduling local notifications](https://developer.apple.com/library/archive/documentation/NetworkingInternet/Conceptual/RemoteNotificationsPG/SchedulingandHandlingLocalNotifications.html)
+- [Apple: Calendar notification triggers](https://developer.apple.com/documentation/usernotifications/uncalendarnotificationtrigger)
+
+Keep any persisted reminder dates encrypted and excluded from backup. Apple backup exclusion can need reapplication after file operations; Android backup controls must cover any added storage.
+
+- [Apple: Backup exclusion](https://developer.apple.com/documentation/foundation/urlresourcekey/isexcludedfrombackupkey)
+- [Android: Auto Backup](https://developer.android.com/identity/data/autobackup)

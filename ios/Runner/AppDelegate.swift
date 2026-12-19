@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc
@@ -50,6 +51,44 @@ class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate,
         result(folder.path)
       } catch {
         result(FlutterError(code: "storage", message: "Journal unavailable", details: nil))
+      }
+    }
+    let reminders = FlutterMethodChannel(
+      name: "petal/reminders", binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    reminders.setMethodCallHandler { [weak self] call, result in
+      let center = UNUserNotificationCenter.current()
+      switch call.method {
+      case "permission":
+        center.requestAuthorization(options: [.alert, .sound]) { allowed, _ in
+          center.getNotificationSettings { settings in
+            DispatchQueue.main.async {
+              result(allowed && settings.alertSetting == .enabled)
+            }
+          }
+        }
+      case "schedule":
+        guard let self, let arguments = call.arguments as? [String: Any],
+          let days = arguments["days"] as? [String], days.count <= 2
+        else {
+          result(FlutterError(code: "reminders", message: "Invalid reminders", details: nil))
+          return
+        }
+        self.scheduleReminders(days, result: result)
+      case "openSettings":
+        guard let url = URL(string: UIApplication.openSettingsURLString) else {
+          result(FlutterError(code: "reminders", message: "Settings unavailable", details: nil))
+          return
+        }
+        UIApplication.shared.open(url) { opened in
+          if opened {
+            result(nil)
+          } else {
+            result(FlutterError(code: "reminders", message: "Settings unavailable", details: nil))
+          }
+        }
+      default:
+        result(FlutterMethodNotImplemented)
       }
     }
   }
@@ -123,5 +162,70 @@ class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate,
 
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
     finishExport()
+  }
+
+  private func scheduleReminders(_ days: [String], result: @escaping FlutterResult) {
+    let center = UNUserNotificationCenter.current()
+    let identifiers = ["petal-fertility-0", "petal-fertility-1"]
+    center.removePendingNotificationRequests(withIdentifiers: identifiers)
+    center.removeDeliveredNotifications(withIdentifiers: identifiers)
+    if days.isEmpty {
+      result(true)
+      return
+    }
+    center.getNotificationSettings { settings in
+      DispatchQueue.main.async {
+        guard
+          settings.authorizationStatus == .authorized
+            || settings.authorizationStatus == .provisional,
+          settings.alertSetting == .enabled
+        else {
+          result(false)
+          return
+        }
+        let group = DispatchGroup()
+        var failed = false
+        for (index, day) in days.enumerated() {
+          let parts = day.split(separator: "-").compactMap { Int($0) }
+          guard parts.count == 3 else {
+            failed = true
+            continue
+          }
+          var components = DateComponents()
+          components.calendar = Calendar(identifier: .gregorian)
+          components.timeZone = .autoupdatingCurrent
+          components.year = parts[0]
+          components.month = parts[1]
+          components.day = parts[2]
+          components.hour = 9
+          let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+          guard let next = trigger.nextTriggerDate(), next > Date() else { continue }
+          let content = UNMutableNotificationContent()
+          content.title = "Reminder"
+          content.body = "Open Petal to view your latest estimate."
+          content.sound = .default
+          group.enter()
+          center.add(
+            UNNotificationRequest(
+              identifier: identifiers[index], content: content, trigger: trigger
+            )
+          ) { error in
+            DispatchQueue.main.async {
+              if error != nil { failed = true }
+              group.leave()
+            }
+          }
+        }
+        group.notify(queue: .main) {
+          if failed {
+            center.removePendingNotificationRequests(withIdentifiers: identifiers)
+            result(
+              FlutterError(code: "reminders", message: "Cannot schedule reminders", details: nil))
+          } else {
+            result(true)
+          }
+        }
+      }
+    }
   }
 }

@@ -42,13 +42,19 @@ class Period {
 }
 
 class Journal {
-  const Journal._(this.periods, this.symptoms, this.usualLength);
+  const Journal._(
+    this.periods,
+    this.symptoms,
+    this.usualLength, [
+    this.fertilityReminders = false,
+  ]);
   const Journal.empty() : this._(const [], const {}, 28);
 
   // Most recent first. Only the newest period may be ongoing.
   final List<Period> periods;
   final Map<DateTime, Set<Symptom>> symptoms;
   final int usualLength;
+  final bool fertilityReminders;
 
   Period? get latest => periods.firstOrNull;
 
@@ -77,8 +83,11 @@ class Journal {
 
   Journal withLength(int days) {
     if (days < 1 || days > 365) throw RangeError.range(days, 1, 365);
-    return Journal._(periods, symptoms, days);
+    return Journal._(periods, symptoms, days, fertilityReminders);
   }
+
+  Journal withReminders(bool enabled) =>
+      Journal._(periods, symptoms, usualLength, enabled);
 
   Journal withSymptoms(DateTime date, Set<Symptom> values, DateTime now) {
     if (date.isAfter(now)) throw ArgumentError('Choose today or a past day.');
@@ -88,13 +97,19 @@ class Journal {
     } else {
       updated[date] = Set.unmodifiable(values);
     }
-    return Journal._(periods, Map.unmodifiable(updated), usualLength);
+    return Journal._(
+      periods,
+      Map.unmodifiable(updated),
+      usualLength,
+      fertilityReminders,
+    );
   }
 
   Journal without(Period period) => Journal._(
     List.unmodifiable(periods.where((p) => p != period)),
     symptoms,
     usualLength,
+    fertilityReminders,
   );
 
   Journal withPeriod(Period entry, DateTime now, {Period? replacing}) {
@@ -115,12 +130,18 @@ class Journal {
     }
     updated.add(entry);
     updated.sort((a, b) => b.start.compareTo(a.start));
-    return Journal._(List.unmodifiable(updated), symptoms, usualLength);
+    return Journal._(
+      List.unmodifiable(updated),
+      symptoms,
+      usualLength,
+      fertilityReminders,
+    );
   }
 
   Map<String, dynamic> toJson() => {
     'version': 1,
     'usualLength': usualLength,
+    'fertilityReminders': fertilityReminders,
     'periods': [
       for (final period in periods)
         [dateKey(period.start), if (period.end != null) dateKey(period.end!)],
@@ -150,6 +171,7 @@ class Journal {
           ]),
       }),
       json['usualLength'] as int,
+      json['fertilityReminders'] as bool? ?? false,
     );
   }
 }

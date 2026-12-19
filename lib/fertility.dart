@@ -35,3 +35,13 @@ FertilityEstimate? estimateFertility(Journal journal, DateTime now) {
   if (!journal.latest!.end!.isBefore(estimate.firstDay)) return null;
   return estimate;
 }
+
+List<DateTime> fertilityReminderDates(Journal journal, DateTime now) {
+  if (!journal.fertilityReminders) return const [];
+  final estimate = estimateFertility(journal, now);
+  if (estimate == null) return const [];
+  return [
+    for (final date in [estimate.firstDay, estimate.ovulation])
+      if (!date.isBefore(now)) date,
+  ];
+}

@@ -9,6 +9,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final now = DateTime.utc(2024, 5, 31);
   final journal = const Journal.empty()
+      .withReminders(true)
       .withLength(31)
       .withPeriod(
         Period(DateTime.utc(2024, 4, 1), DateTime.utc(2024, 4, 5)),
@@ -68,6 +69,7 @@ void main() {
         'check_in',
       ]);
       expect(records[0]['usual_cycle_length_days'], '31');
+      expect(records[0]['fertility_reminders'], 'true');
       expect(records[1]['start_date'], '2024-04-01');
       expect(records[1]['end_date'], '2024-04-05');
       expect(records[1]['ongoing'], 'false');

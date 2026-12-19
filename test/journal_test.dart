@@ -84,6 +84,7 @@ void main() {
       addTearDown(() => temp.delete(recursive: true));
       LocalStore open() => LocalStore(directory: () async => temp);
       final journal = empty
+          .withReminders(true)
           .withLength(30)
           .withPeriod(Period(day(30), day(26)), now)
           .withPeriod(Period(now), now)

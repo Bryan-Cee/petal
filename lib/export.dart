@@ -36,6 +36,7 @@ String journalExport(Journal journal, ExportFormat format) {
       'end_date',
       'ongoing',
       'usual_cycle_length_days',
+      'fertility_reminders',
       for (final symptom in Symptom.values) symptom.name,
     ],
     [
@@ -44,6 +45,7 @@ String journalExport(Journal journal, ExportFormat format) {
       '',
       '',
       '${journal.usualLength}',
+      '${journal.fertilityReminders}',
       for (final _ in Symptom.values) '',
     ],
     for (final period in journal.periods.reversed)
@@ -53,12 +55,14 @@ String journalExport(Journal journal, ExportFormat format) {
         period.end == null ? '' : dateKey(period.end!),
         '${period.end == null}',
         '',
+        '',
         for (final _ in Symptom.values) '',
       ],
     for (final date in dates)
       [
         'check_in',
         dateKey(date),
+        '',
         '',
         '',
         '',

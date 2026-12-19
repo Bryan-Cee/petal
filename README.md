@@ -7,7 +7,7 @@
 - Track symptoms and moods with daily check-ins.
 - Review cycle lengths, period durations, and past check-ins.
 - Export your complete journal as CSV or JSON from History.
-- See research-based ovulation and fertile-day estimates.
+- See research-based ovulation and fertile-day estimates, with optional discreet reminders.
 - Keep your journal encrypted on your device, with no account or cloud sync.
 
 ## Export
@@ -21,6 +21,8 @@ In **History**, tap **Export data**, choose CSV or JSON, then choose where to sa
 Today and Calendar show estimates only after four recorded period starts and a completed current period. The three to six recent cycle intervals used by the period forecast must be 21-35 days and vary by no more than seven days. These are conservative product safeguards, not validated accuracy thresholds. Petal estimates ovulation 14 days before the predicted next period and shows five days before through one day after that estimate. Stale estimates and windows overlapping the current recorded period are omitted.
 
 **These dates cannot confirm ovulation, determine pregnancy risk, or be used as contraception.** Pregnancy is possible outside the estimated days; hormonal contraception can change or suppress ovulation. No AI model, account, or remote health-data processing is used. See [the primary-source research](docs/fertility-research.md).
+
+In **Cycle settings**, enable **Notify me about estimates**, allow notifications, and save. Reminders default off and use discreet text around 9 AM on the first estimated fertile day and estimated ovulation day. Delivery can be delayed by the operating system. Android stores reminder dates encrypted and excluded from backup; iOS manages local notification triggers. Reboot and time-zone behavior should also be checked on real devices.
 
 ## Download
 

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'design.dart';
 import 'journal.dart';
+import 'reminders.dart';
 
 typedef SaveJournal = Future<void> Function(Journal);
 
@@ -401,9 +402,15 @@ class _SymptomEditorState extends State<SymptomEditor> {
 }
 
 class SettingsEditor extends StatefulWidget {
-  const SettingsEditor({super.key, required this.journal, required this.save});
+  const SettingsEditor({
+    super.key,
+    required this.journal,
+    required this.save,
+    this.reminders = const DeviceReminders(),
+  });
   final Journal journal;
   final SaveJournal save;
+  final JournalReminders reminders;
 
   @override
   State<SettingsEditor> createState() => _SettingsEditorState();
@@ -411,17 +418,63 @@ class SettingsEditor extends StatefulWidget {
 
 class _SettingsEditorState extends State<SettingsEditor> {
   late String length = widget.journal.usualLength.toString();
+  late bool reminders = widget.journal.fertilityReminders;
+  bool requesting = false;
+  String? reminderError;
+
+  Future<void> toggleReminders(bool value) async {
+    if (!value) {
+      setState(() {
+        reminders = false;
+        reminderError = null;
+      });
+      return;
+    }
+    setState(() {
+      requesting = true;
+      reminderError = null;
+    });
+    var allowed = false;
+    try {
+      allowed = await widget.reminders.requestPermission();
+    } catch (_) {
+      // In-app estimates remain available when notifications are unavailable.
+    }
+    if (!mounted) return;
+    setState(() {
+      requesting = false;
+      reminders = allowed;
+      if (!allowed) reminderError = 'Notifications are unavailable. You can enable them in device settings. In-app estimates still work.';
+    });
+  }
+
+  Future<void> openNotificationSettings() async {
+    try {
+      await widget.reminders.openSettings();
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => reminderError = 'Open your device settings and find Petal to manage notifications.',
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) => _Form(
     title: 'Cycle settings',
     save: widget.save,
     submit: () {
+      if (requesting) {
+        throw const FormatException(
+          'Wait for notification permission to finish.',
+        );
+      }
       final value = int.tryParse(length.trim());
       if (value == null || value < 1 || value > 365) {
         throw const FormatException('Enter a whole number from 1 to 365.');
       }
-      return widget.journal.withLength(value);
+      return widget.journal.withLength(value).withReminders(reminders);
     },
     remove: (
       label: 'Delete all data',
@@ -452,6 +505,30 @@ class _SettingsEditorState extends State<SettingsEditor> {
           'After two periods, Petal uses the median of up to six recent cycle lengths. Missing entries or irregular cycles can make estimates less useful. Don’t use them for contraception or medical decisions.',
           style: small,
         ),
+        const SizedBox(height: 20),
+        const Text('Fertility reminders', style: heading),
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Notify me about estimates'),
+          value: reminders,
+          onChanged: requesting ? null : toggleReminders,
+        ),
+        const Text(
+          'Optional, discreet reminders around 9 AM on the first estimated fertile day and estimated ovulation day. Delivery may be delayed. The app name can still appear on your lock screen. Save to apply changes.',
+          style: small,
+        ),
+        if (requesting)
+          const Text('Requesting notification permission...', style: small),
+        if (reminderError != null) ...[
+          Semantics(
+            liveRegion: true,
+            child: Text(reminderError!, style: small),
+          ),
+          TextButton(
+            onPressed: openNotificationSettings,
+            child: const Text('Open notification settings'),
+          ),
+        ],
         const SizedBox(height: 20),
         const Text('Only on this device', style: heading),
         const Text(

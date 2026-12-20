@@ -333,6 +333,32 @@ void main() {
     },
   );
 
+  testWidgets('settings open the privacy policy or show its address', (
+    tester,
+  ) async {
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    final urls = <Object?>[];
+    var opens = true;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'launch') urls.add((call.arguments as Map)['url']);
+      return opens;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await launch(tester);
+    await tester.tap(find.byTooltip('Cycle settings'));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Privacy policy');
+    expect(urls, ['https://iamcee.com/petal/privacy/']);
+    expect(find.textContaining('Couldn’t open'), findsNothing);
+    opens = false;
+    await tap(tester, 'Privacy policy');
+    expect(
+      find.textContaining('https://iamcee.com/petal/privacy/'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'a reminder failure does not misreport a successful journal save',
     (tester) async {

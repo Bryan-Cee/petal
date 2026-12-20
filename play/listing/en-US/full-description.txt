@@ -1,0 +1,31 @@
+Petal is a simple, private period tracker. Log your period, note how you feel, and see when your next one is likely to start. Your journal stays encrypted on your phone.
+
+PRIVATE BY DESIGN
+• Works offline, with no account to create
+• No ads or analytics trackers
+• No cloud sync, and your journal is left out of standard device backups
+• Delete everything in the app whenever you like
+
+TRACK YOUR CYCLE
+• Log, edit and delete periods, including past ones
+• See your current cycle day and estimated next period
+• View your periods, check-ins and estimates on one calendar
+
+CHECK IN DAILY
+• Record symptoms such as cramps, headache, bloating, fatigue and acne
+• Note moods such as calm, happy, irritable, anxious or sad
+
+LOOK BACK
+• Review your cycle lengths, period durations and past check-ins
+• See your recent median cycle length
+
+FERTILITY ESTIMATES
+After you log at least four period starts and your latest period has ended, Petal can estimate your fertile days and ovulation. If your recent cycles vary too much, it shows no estimate. You can turn on discreet reminders, which are off by default.
+
+TAKE YOUR DATA WITH YOU
+Export your full journal as CSV or JSON and choose where to save it. Exported files are not encrypted, so keep them somewhere private.
+
+Because your journal exists only on your phone, uninstalling Petal removes it. Export a copy first if you want to keep your history.
+
+IMPORTANT
+Petal is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Its dates are estimates. They cannot confirm ovulation or pregnancy, and must not be used as contraception. Consult a healthcare professional for medical advice or if you have concerns about your cycle.

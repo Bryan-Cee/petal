@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'design.dart';
 import 'journal.dart';
 import 'reminders.dart';
+
+final privacyPolicy = Uri.https('iamcee.com', '/petal/privacy/');
 
 typedef SaveJournal = Future<void> Function(Journal);
 
@@ -421,6 +424,7 @@ class _SettingsEditorState extends State<SettingsEditor> {
   late bool reminders = widget.journal.fertilityReminders;
   bool requesting = false;
   String? reminderError;
+  bool policyFailed = false;
 
   Future<void> toggleReminders(bool value) async {
     if (!value) {
@@ -458,6 +462,19 @@ class _SettingsEditorState extends State<SettingsEditor> {
         );
       }
     }
+  }
+
+  Future<void> openPrivacyPolicy() async {
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        privacyPolicy,
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      // The address is shown below instead.
+    }
+    if (mounted) setState(() => policyFailed = !opened);
   }
 
   @override
@@ -535,6 +552,18 @@ class _SettingsEditorState extends State<SettingsEditor> {
           'Your journal is encrypted and excluded from backups. No account or cloud sync. Uninstalling Petal removes your journal.',
           style: small,
         ),
+        TextButton(
+          onPressed: openPrivacyPolicy,
+          child: const Text('Privacy policy'),
+        ),
+        if (policyFailed)
+          Semantics(
+            liveRegion: true,
+            child: SelectableText(
+              'Couldn’t open your browser. Read the policy at $privacyPolicy',
+              style: small,
+            ),
+          ),
       ],
     ),
   );

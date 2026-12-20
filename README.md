@@ -30,3 +30,7 @@ In **Cycle settings**, enable **Notify me about estimates**, allow notifications
 
 - **Android:** [Download the APK](https://github.com/Bryan-Cee/petal/releases/latest/download/Petal-Android.apk) and open it on your phone to install.
 - **iPhone:** [Download the unsigned IPA](https://github.com/Bryan-Cee/petal/releases/latest/download/Petal-iOS-unsigned.ipa). Sign it with your Apple ID and sideload it using [AltStore Classic](https://faq.altstore.io/altstore-classic). The IPA won’t install directly.
+
+## Release
+
+See [Releasing to Google Play](docs/google-play.md) for setup, release steps, and store listing text.
